@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <!-- 設定網頁字元編碼為 UTF-8 -->
+    <meta charset="utf-8" />
+    <!-- 設定行動裝置與視窗縮放比例 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 設定網頁標題 -->
+    <title>Three.js + p5.js 3D 水上平台數學集章挑戰</title>
+    <!-- 引入原有樣式表 -->
+    <link rel="stylesheet" type="text/css" href="style.css">
+    <!-- 內嵌介面樣式 -->
+    <style>
+      /* 遊戲開始前的角色設定遮罩層 */
+      #start-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 28, 46, 0.58);
+        backdrop-filter: blur(5px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 30;
+        font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      }
+      /* 設定卡片外觀 */
+      .setup-card {
+        width: 360px;
+        max-width: 92vw;
+        background: #ffffff;
+        border-radius: 16px;
+        padding: 24px 26px;
+        box-shadow: 0 18px 45px rgba(0, 0, 0, 0.28);
+        color: #1f2937;
+      }
+      /* 卡片標題 */
+      .setup-card h2 {
+        margin: 0 0 6px 0;
+        font-size: 22px;
+        color: #0f172a;
+      }
+      /* 副標題說明 */
+      .setup-card p {
+        margin: 0 0 18px 0;
+        font-size: 13px;
+        color: #64748b;
+      }
+      /* 單排表單欄位 */
+      .form-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 13px;
+        font-size: 14px;
+      }
+      /* 文字輸入框 */
+      .form-row input[type="text"] {
+        width: 185px;
+        padding: 7px 10px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 8px;
+        font-size: 14px;
+        outline: none;
+      }
+      /* 輸入框聚焦邊框 */
+      .form-row input[type="text"]:focus {
+        border-color: #2563eb;
+      }
+      /* 顏色選擇器 */
+      .form-row input[type="color"] {
+        width: 54px;
+        height: 32px;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+      }
+      /* 核取方塊列 */
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      /* 開始按鈕 */
+      #start-btn {
+        width: 100%;
+        margin-top: 14px;
+        padding: 11px;
+        border: none;
+        border-radius: 10px;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      /* 開始按鈕懸停 */
+      #start-btn:hover {
+        background: #1d4ed8;
+      }
+      /* 玩家與多人頭頂暱稱標籤 */
+      .player-nametag {
+        position: fixed;
+        top: 0;
+        left: 0;
+        transform: translate(-50%, -100%);
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.78);
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 600;
+        pointer-events: none;
+        white-space: nowrap;
+        z-index: 10;
+        display: none;
+        font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      }
+      .remote-nametag {
+        background: rgba(37, 99, 235, 0.85);
+      }
+      /* 左上角狀態與打勾進度列 */
+      #hud-panel {
+        position: fixed;
+        top: 12px;
+        left: 12px;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.76);
+        color: #f8fafc;
+        font-size: 13px;
+        pointer-events: none;
+        z-index: 15;
+        display: none;
+        font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+        line-height: 1.5;
+      }
+      /* 連線狀態徽章 */
+      #mp-status {
+        font-size: 12px;
+        color: #93c5fd;
+        margin-bottom: 2px;
+      }
+      /* 打勾進度符號列 */
+      #stamp-progress {
+        font-size: 16px;
+        font-weight: bold;
+        letter-spacing: 3px;
+        color: #4ade80;
+        margin-top: 2px;
+      }
+      /* 全部完成提示訊息 */
+      #complete-banner {
+        margin-top: 6px;
+        padding: 5px 10px;
+        border-radius: 7px;
+        background: #16a34a;
+        color: #ffffff;
+        font-weight: bold;
+        font-size: 13px;
+        display: none;
+      }
+      /* 左下角多人聊天與動態列 */
+      #mp-chat-box {
+        position: fixed;
+        left: 12px;
+        bottom: 12px;
+        width: 300px;
+        max-width: calc(100vw - 24px);
+        background: rgba(15, 23, 42, 0.76);
+        color: #f8fafc;
+        border-radius: 10px;
+        padding: 8px 10px;
+        z-index: 16;
+        display: none;
+        font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      }
+      #mp-chat-log {
+        max-height: 96px;
+        overflow-y: auto;
+        font-size: 12px;
+        line-height: 1.45;
+        margin-bottom: 6px;
+        color: #e2e8f0;
+      }
+      #mp-chat-form {
+        display: flex;
+        gap: 6px;
+      }
+      #mp-chat-input {
+        flex: 1;
+        padding: 5px 8px;
+        border-radius: 6px;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        background: rgba(30, 41, 59, 0.9);
+        color: #ffffff;
+        font-size: 12px;
+        outline: none;
+      }
+      #mp-chat-send {
+        padding: 5px 10px;
+        border-radius: 6px;
+        border: none;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      /* 數學選擇題彈窗 */
+      #quiz-modal {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        transform: translateX(-50%);
+        width: 420px;
+        max-width: 92vw;
+        background: #ffffff;
+        border-radius: 14px;
+        padding: 18px 20px;
+        box-shadow: 0 14px 36px rgba(15, 23, 42, 0.32);
+        z-index: 25;
+        display: none;
+        font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+        color: #1e293b;
+      }
+      /* 題目頂部標題列 */
+      .quiz-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        font-size: 13px;
+        color: #64748b;
+        font-weight: bold;
+      }
+      /* 題目文字 */
+      #quiz-question {
+        font-size: 17px;
+        font-weight: bold;
+        margin-bottom: 12px;
+        color: #0f172a;
+      }
+      /* 四個選項按鈕網格 */
+      .quiz-options {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      /* 單一選項按鈕 */
+      .quiz-opt-btn {
+        padding: 9px 12px;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 9px;
+        background: #f8fafc;
+        color: #0f172a;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      /* 選項懸停 */
+      .quiz-opt-btn:hover {
+        background: #eff6ff;
+        border-color: #2563eb;
+      }
+      /* 答錯時的打叉提示 */
+      #wrong-mark {
+        margin-top: 10px;
+        font-size: 15px;
+        font-weight: bold;
+        color: #dc2626;
+        display: none;
+      }
+      /* 關閉題目按鈕 */
+      #quiz-close-btn {
+        border: none;
+        background: transparent;
+        color: #64748b;
+        font-size: 16px;
+        cursor: pointer;
+      }
+    </style>
+    <!-- 引入 p5.js 核心函式庫 -->
+    <script src="libraries/p5.min.js"></script>
+    <!-- 引入 p5.js 音效函式庫 -->
+    <script src="libraries/p5.sound.min.js"></script>
+    <!-- 引入 Three.js 核心函式庫 (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- 引入全班共用多人連線 mp.js -->
+    <script src="https://cfchen58.synology.me:3443/mp.js"></script>
+  </head>
+
+  <body>
+    <!-- 遊戲開始前的角色設定面板 -->
+    <div id="start-overlay">
+      <div class="setup-card">
+        <h2>建立你的角色</h2>
+        <p>前往 5 個集章點完成數學選擇題，答對地板會出現橘色圓圈！</p>
+
+        <!-- 輸入暱稱 -->
+        <div class="form-row">
+          <label for="cfg-nickname">玩家暱稱</label>
+          <input id="cfg-nickname" type="text" maxlength="12" value="數學探險家" placeholder="請輸入暱稱" />
+        </div>
+
+        <!-- 選擇上衣顏色 -->
+        <div class="form-row">
+          <label for="cfg-shirt">上衣顏色</label>
+          <input id="cfg-shirt" type="color" value="#2563eb" />
+        </div>
+
+        <!-- 選擇頭髮顏色 -->
+        <div class="form-row">
+          <label for="cfg-hair">頭髮顏色</label>
+          <input id="cfg-hair" type="color" value="#3b2314" />
+        </div>
+
+        <!-- 是否戴帽子 -->
+        <label class="check-row">
+          <input id="cfg-hat" type="checkbox" checked />
+          <span>戴帽子</span>
+        </label>
+
+        <!-- 是否背背包 -->
+        <label class="check-row">
+          <input id="cfg-backpack" type="checkbox" checked />
+          <span>背背包</span>
+        </label>
+
+        <!-- 是否帶著寵物 -->
+        <label class="check-row">
+          <input id="cfg-pet" type="checkbox" checked />
+          <span>帶著寵物</span>
+        </label>
+
+        <!-- 開始遊戲按鈕 -->
+        <button id="start-btn" type="button">開始遊戲</button>
+      </div>
+    </div>
+
+    <!-- 玩家頭頂暱稱標籤 -->
+    <div id="player-nametag" class="player-nametag"></div>
+
+    <!-- 其他線上玩家頭頂暱稱容器 -->
+    <div id="remote-nametags-layer"></div>
+
+    <!-- 左上角進度與操作提示列 -->
+    <div id="hud-panel">
+      <div id="mp-status">多人連線：準備中...</div>
+      <div>集章答題進度：<span id="progress-count">0 / 5</span></div>
+      <div id="stamp-progress">○ ○ ○ ○ ○</div>
+      <div id="complete-banner">🎉 恭喜！5 題數學挑戰全部答對，集章完成！</div>
+      <div style="font-size:11px; color:#cbd5e1; margin-top:4px;">
+        點擊移動 ｜ 左鍵拖曳旋轉 ｜ 游標上下 FOV 50°~20° ｜ 滾輪縮放
+      </div>
+    </div>
+
+    <!-- 左下角多人聊天視窗 -->
+    <div id="mp-chat-box">
+      <div id="mp-chat-log"></div>
+      <form id="mp-chat-form">
+        <input id="mp-chat-input" type="text" maxlength="80" placeholder="和同學聊天..." autocomplete="off" />
+        <button id="mp-chat-send" type="submit">送出</button>
+      </form>
+    </div>
+
+    <!-- 數學四選一題目彈窗 -->
+    <div id="quiz-modal">
+      <div class="quiz-header">
+        <span id="quiz-title">集章點 #1</span>
+        <button id="quiz-close-btn" type="button" title="關閉">✕</button>
+      </div>
+      <div id="quiz-question">題目載入中...</div>
+      <div class="quiz-options" id="quiz-options"></div>
+      <div id="wrong-mark">✕ 答錯了！再算算看，選擇正確答案吧！</div>
+    </div>
+
+    <!-- 先載入 scene.js -->
+    <script src="scene.js"></script>
+    <!-- 再載入 sketch.js -->
+    <script src="sketch.js"></script>
+  </body>
+</html>
